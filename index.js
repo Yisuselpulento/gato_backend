@@ -9,7 +9,7 @@ const app = express();
 const httpServer = createServer(app);
 
 const PORT = process.env.PORT || 5000;
-const CLIENT_URL = process.env.CLIENT_URL 
+const CLIENT_URL = process.env.CLIENT_URL;
 
 const io = new Server(httpServer, {
   cors: {
@@ -47,7 +47,6 @@ const checkWinner = () => {
 
 const resetGame = () => {
   board = Array(9).fill(null);
-  turn = "O";
   gameEnded = false;
 };
 
@@ -68,10 +67,10 @@ io.on("connection", (socket) => {
 
   const usedSymbols = Object.values(players).map(p => p.symbol);
   const symbol = usedSymbols.includes("O") ? "X" : "O";
-
   players[socket.id] = { symbol };
 
   socket.emit("playerData", { symbol });
+  io.emit("chat", `Jugador ${symbol} se ha conectado ✅`);
   emitState();
 
   socket.on("play", (index) => {
@@ -104,19 +103,21 @@ io.on("connection", (socket) => {
   });
 
   socket.on("rematch", () => {
-  if (!gameEnded) return;
+    if (!gameEnded) return;
 
-  // Hacer que quien pide revancha empiece
-  const symbol = players[socket.id]?.symbol;
-  resetGame();
-  turn = symbol; // el que emitió rematch empieza
-  io.emit("gameReset");
-  emitState();
-});
+    const symbol = players[socket.id]?.symbol;
+    resetGame();
+    turn = symbol; // quien pide revancha empieza
+    io.emit("gameReset");
+    emitState();
+  });
 
   socket.on("disconnect", () => {
     console.log("🔴 Desconectado:", socket.id);
+    const player = players[socket.id];
     delete players[socket.id];
+
+    if (player) io.emit("chat", `Jugador ${player.symbol} se ha desconectado ❌`);
     resetGame();
     io.emit("gameReset");
   });
